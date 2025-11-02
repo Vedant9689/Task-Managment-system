@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Task Management Dashboard</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="style.css" />
+
+  <meta name="description" content="Task Management Dashboard - HTML/CSS/JS project" />
+</head>
+
+<body>
+  <div id="app" class="container-fluid p-3">
+    <!-- Header -->
+    <header class="d-flex align-items-center justify-content-between mb-3">
+      <div class="d-flex align-items-center gap-3">
+        <h1 class="h4 m-0">Task Management Dashboard</h1>
+        <small class="text-muted" id="last-saved"></small>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <!-- Search -->
+        <div class="input-group me-2" style="min-width:220px;">
+          <span class="input-group-text" id="search-label">🔎</span>
+          <input id="searchInput" type="search" class="form-control" placeholder="Search title or description"
+            aria-label="Search" aria-describedby="search-label">
+        </div>
+
+        <!-- Priority filter -->
+        <select id="priorityFilter" class="form-select form-select-sm me-2" aria-label="Filter by priority"
+          style="width:150px;">
+          <option value="all">Filter: All priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+
+        <!-- Sort -->
+        <select id="sortSelect" class="form-select form-select-sm me-2" aria-label="Sort tasks" style="width:180px;">
+          <option value="created_desc">Sort: Newest created</option>
+          <option value="due_asc">Due date ↑</option>
+          <option value="due_desc">Due date ↓</option>
+          <option value="priority_desc">Priority</option>
+        </select>
+
+        <!-- Dark mode -->
+        <button id="darkToggle" class="btn btn-outline-secondary btn-sm"
+          title="Toggle dark mode (Ctrl+Shift+D)">🌙</button>
+
+        <!-- New task -->
+        <button id="openNewTask" class="btn btn-primary btn-sm ms-1" title="Create new task (Ctrl+N)">+ New
+          Task</button>
+
+        <!-- Help -->
+        <button id="openHelp" class="btn btn-outline-info btn-sm ms-1" title="Keyboard shortcuts">?</button>
+      </div>
+    </header>
+
+    <!-- Loading skeleton (shown briefly) -->
+    <div id="loadingState" class="mb-3" aria-hidden="true">
+      <div class="skeleton-row"></div>
+    </div>
+
+    <!-- Counters -->
+    <div class="d-flex gap-3 align-items-center mb-3">
+      <div class="badge bg-secondary">To Do: <span id="count-todo">0</span></div>
+      <div class="badge bg-secondary">In Progress: <span id="count-progress">0</span></div>
+      <div class="badge bg-secondary">Completed: <span id="count-completed">0</span></div>
+      <div class="ms-auto text-muted small">Drag tasks between columns. On mobile use status selector inside a card.
+      </div>
+    </div>
+
+    <!-- Board -->
+    <main class="board row g-3" id="board" role="application">
+      <!-- To Do Column -->
+      <section class="col-12 col-md-4" aria-labelledby="todoTitle">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 id="todoTitle" class="h6 m-0">To Do</h2>
+            <small class="text-muted" id="todo-empty"></small>
+          </div>
+          <div class="card-body column" id="todo" data-status="To Do" ondragover="event.preventDefault()"></div>
+        </div>
+      </section>
+
+      <!-- In Progress Column -->
+      <section class="col-12 col-md-4">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h6 m-0">In Progress</h2>
+            <small class="text-muted" id="progress-empty"></small>
+          </div>
+          <div class="card-body column" id="inprogress" data-status="In Progress" ondragover="event.preventDefault()">
+          </div>
+        </div>
+      </section>
+
+      <!-- Completed Column -->
+      <section class="col-12 col-md-4">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h6 m-0">Completed</h2>
+            <small class="text-muted" id="completed-empty"></small>
+          </div>
+          <div class="card-body column" id="completed" data-status="Completed" ondragover="event.preventDefault()">
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="text-center mt-4 visually-hidden">
+      <p class="lead">No tasks yet — create your first task using <strong>+ New Task</strong>.</p>
+      <button id="emptyCreateBtn" class="btn btn-primary">Create a task</button>
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+  </div>
+
+  <!-- Task Modal (for create/edit) -->
+  <div class="modal fade" id="taskModal" tabindex="-1" aria-labelledby="taskModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <form class="modal-content" id="taskForm" novalidate>
+        <div class="modal-header">
+          <h5 class="modal-title" id="taskModalLabel">New Task</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="taskId" />
+          <div class="mb-2">
+            <label for="titleInput" class="form-label">Title <span class="text-danger">*</span></label>
+            <input id="titleInput" class="form-control" required maxlength="100" />
+            <div class="invalid-feedback">Please enter a title.</div>
+          </div>
+
+          <div class="mb-2">
+            <label for="descInput" class="form-label">Description</label>
+            <textarea id="descInput" class="form-control" rows="3" maxlength="500"></textarea>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6">
+              <label for="priorityInput" class="form-label">Priority</label>
+              <select id="priorityInput" class="form-select" required>
+                <option value="High">High</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+
+            <div class="col-6">
+              <label for="dueInput" class="form-label">Due date</label>
+              <input id="dueInput" type="date" class="form-control" />
+            </div>
+          </div>
+
+          <div class="mt-2">
+            <label for="statusInput" class="form-label">Status</label>
+            <select id="statusInput" class="form-select">
+              <option>To Do</option>
+              <option>In Progress</option>
+              <option>Completed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="deleteBtn" class="btn btn-outline-danger me-auto visually-hidden">Delete</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button id="saveTaskBtn" type="submit" class="btn btn-primary">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpLabel" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="helpLabel">Keyboard Shortcuts</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <ul>
+            <li><kbd>Ctrl</kbd> + <kbd>N</kbd> — Create new task</li>
+            <li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> — Toggle dark mode</li>
+            <li><kbd>?</kbd> — Open this help</li>
+            <li><kbd>Esc</kbd> — Close an open modal</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS + Popper -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- App JS -->
+  <script src="script.js"></script>
+</body>
+
+</html>
